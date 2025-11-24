@@ -1,0 +1,1918 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>La Misión de las Figuras — Juego Completo</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Baloo+2:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg1:#d1f4ff;
+    --bg2:#fde1f0;
+    --shadow:0 8px 22px rgba(2,6,23,0.07);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh;
+    background:linear-gradient(135deg,var(--bg1),var(--bg2));
+    font-family:'Baloo 2',sans-serif; color:#1a237e;
+    padding:20px; display:flex; justify-content:center;
+  }
+  .wrap{width:100%;max-width:1100px}
+  header{display:flex;justify-content:center;margin-bottom:12px}
+  header h1{font-family:'Fredoka One',cursive;font-size:1.9rem;margin:0}
+  .panel{background:linear-gradient(180deg,#fff,#fbfbff);padding:18px;border-radius:16px;box-shadow:var(--shadow);min-height:520px}
+  h2{font-family:'Fredoka One';text-align:center;margin:6px 0}
+  .desc-box{text-align:center;font-weight:800;font-size:1.05rem;margin-bottom:12px}
+  .row{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap}
+  .options-grid,.cards-row,.figures-area,.order-area{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;margin-top:12px}
+  .feedback-box{text-align:center;margin-top:16px;min-height:40px;font-weight:800}
+  .card{width:150px;padding:10px;border-radius:16px;box-shadow:var(--shadow);background:#ffffffcc;cursor:pointer;transition:.18s;text-align:center;user-select:none}
+  .card:hover{transform:translateY(-6px)}
+  .swatch{width:120px;height:120px;border-radius:16px;display:flex;align-items:center;justify-content:center;margin:0 auto}
+  .drop-zone{margin-top:18px;padding:16px;border-radius:12px;background:rgba(255,255,255,0.85);border:3px dashed rgba(3,10,23,0.06);min-height:140px}
+  .btn{display:inline-block;padding:10px 14px;border-radius:12px;background:#ff8ba7;color:white;font-weight:800;border:none;cursor:pointer}
+  .btn.secondary{background:#66d9a8}
+  .confetti{position:fixed;top:-10px;border-radius:50%;pointer-events:none;z-index:9999}
+  @keyframes fall{to{transform:translateY(110vh) rotate(360deg);opacity:0}}
+  @keyframes pop{0%{transform:scale(.85)}100%{transform:scale(1)}}
+  .success-msg{color:#2e7d32}
+  .error-msg{color:#c62828}
+  .small{font-size:.9rem;color:#333}
+  /* responsive */
+  @media (max-width:720px){ .card{width:120px} .swatch{width:90px;height:90px}
+  @keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  50% { transform: translateX(6px); }
+  75% { transform: translateX(-6px); }
+ }
+}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header><h1>La Misión de las Figuras</h1></header>
+    <div id="root" class="panel"></div>
+  </div>
+
+<script>
+/* ------------------ Helpers ------------------ */
+function getRoot(){ return document.getElementById('root'); }
+function shuffle(arr){ return arr.sort(()=>Math.random()-0.5); }
+function confetti(count=40){
+  for(let i=0;i<count;i++){
+    const c=document.createElement('div');
+    c.className='confetti';
+    const size = 6 + Math.random()*10;
+    c.style.width = size + 'px';
+    c.style.height = size + 'px';
+    c.style.left = Math.random()*100 + 'vw';
+    c.style.background = `hsl(${Math.random()*360},80%,70%)`;
+    c.style.animation = `fall ${2 + Math.random()*3}s linear forwards`;
+    document.body.appendChild(c);
+    setTimeout(()=>c.remove(),4200);
+  }
+}
+
+/* ------------------ SVG shapes ------------------ */
+function svgShape(name, fill='white', size=80){
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('width',size);
+  svg.setAttribute('height',size);
+  svg.setAttribute('viewBox','0 0 100 100');
+  let el;
+
+  if(name==='cuadrado'){ 
+    el=document.createElementNS(ns,'rect'); 
+    el.setAttribute('x',10); el.setAttribute('y',10); el.setAttribute('width',80); el.setAttribute('height',80); el.setAttribute('rx',8); 
+  }
+  else if(name==='triangulo' || name==='triángulo'){ 
+    el=document.createElementNS(ns,'polygon'); 
+    el.setAttribute('points','50,8 92,88 8,88'); 
+  }
+  else if(name==='rectangulo' || name==='rectángulo'){ 
+    el=document.createElementNS(ns,'rect'); 
+    el.setAttribute('x',8); el.setAttribute('y',30); el.setAttribute('width',84); el.setAttribute('height',40); el.setAttribute('rx',6); 
+  }
+  else if(name==='rombo'){ 
+    el=document.createElementNS(ns,'polygon'); 
+    el.setAttribute('points','50,0 100,50 50,100 0,50'); 
+  }
+  else if(name==='trapecio'){ 
+    el=document.createElementNS(ns,'polygon'); 
+    el.setAttribute('points','20,0 80,0 100,100 0,100'); 
+  }
+  else if(name==='pentagono' || name==='pentágono'){ 
+    el=document.createElementNS(ns,'polygon'); 
+    el.setAttribute('points','50,5 90,35 73,92 27,92 10,35'); 
+  }
+  else if(name==='hexagono' || name==='hexágono'){ 
+    el=document.createElementNS(ns,'polygon'); 
+    el.setAttribute('points','50,5 85,25 85,75 50,95 15,75 15,25'); 
+  }
+  else if(name==='circulo' || name==='círculo'){ 
+    el=document.createElementNS(ns,'circle'); 
+    el.setAttribute('cx',50); el.setAttribute('cy',50); el.setAttribute('r',40); 
+  }
+  // ahora los nuevos casos de triángulos y polígono irregular
+  else if(name==='trianguloEquilatero'){ 
+    el=document.createElementNS(ns,'polygon');
+    el.setAttribute('points','50,10 90,80 10,80');
+  } 
+  else if(name==='trianguloIsosceles'){ 
+    el=document.createElementNS(ns,'polygon'); 
+    el.setAttribute('points','50,10 85,80 15,80');
+  }
+  else if(name==='trianguloEscaleno'){ 
+    el=document.createElementNS(ns,'polygon'); 
+    el.setAttribute('points','10,90 60,10 90,80'); 
+  }
+  else if(name==='pentagonoIrregular'){ 
+    el=document.createElementNS(ns,'polygon');
+    el.setAttribute('points','50,5 80,25 70,80 30,80 20,25'); 
+  }
+  else { 
+    // default si no coincide con ningún nombre
+    el=document.createElementNS(ns,'rect'); 
+    el.setAttribute('x',10); el.setAttribute('y',10); el.setAttribute('width',80); el.setAttribute('height',80); 
+  }
+
+  el.setAttribute('fill', fill);
+  el.setAttribute('stroke','black');
+  svg.appendChild(el);
+  return svg.outerHTML;
+}
+
+/* ------------------ Misión 1 (igual) ------------------ */
+function renderMission1(){
+  const root=getRoot(); root.innerHTML='';
+  const descriptions = shuffle([
+    {text:'Selecciona la figura con cuatro lados iguales.', answer:'Cuadrado'},
+    {text:'Selecciona la figura con tres lados.', answer:'Triángulo'},
+    {text:'Selecciona la figura con cuatro lados, dos largos y dos cortos.', answer:'Rectángulo'},
+    {text:'Selecciona la figura con cinco lados.', answer:'Pentágono'},
+    {text:'Selecciona la figura redonda sin esquinas, como una moneda.', answer:'Círculo'}
+  ]);
+  const figures = [
+    {name:'Cuadrado', key:'cuadrado', color:'#00bcd4'},
+    {name:'Triángulo', key:'triangulo', color:'#ffc107'},
+    {name:'Rectángulo', key:'rectangulo', color:'#4caf50'},
+    {name:'Pentágono', key:'pentagono', color:'#9c27b0'},
+    {name:'Círculo', key:'circulo', color:'#ff66c4'}
+  ];
+  let idx = 0;
+  root.innerHTML = `<h2>🔍 Misión 1 — Descubre la figura</h2>
+    <div class="desc-box" id="m1desc">${descriptions[idx].text}</div>
+    <div class="options-grid" id="m1grid"></div>
+    <div class="feedback-box" id="m1fb"></div>`;
+  const grid = document.getElementById('m1grid'), fb = document.getElementById('m1fb'), dsc = document.getElementById('m1desc');
+  figures.forEach(f=>{
+    const c = document.createElement('div'); c.className='card';
+    c.innerHTML = `<div class="swatch" style="background:${f.color}">${svgShape(f.key,'white')}</div><div style="margin-top:8px;font-weight:800">${f.name}</div>`;
+    c.addEventListener('click', ()=> {
+      if(f.name === descriptions[idx].answer){
+        fb.innerHTML = `<span class="success-msg">✔ Muy bien — ${f.name}</span>`; confetti(18);
+        idx++;
+        if(idx < descriptions.length){ dsc.textContent = descriptions[idx].text; setTimeout(()=>fb.innerHTML='',800); }
+        else { fb.innerHTML = `<span class="success-msg">🎉 Completaste la Misión 1</span>`; setTimeout(()=>renderMission2(),1200); }
+      } else {
+        fb.innerHTML = `<span class="error-msg">✘ Intenta otra</span>`; setTimeout(()=>fb.innerHTML='',700);
+      }
+    });
+    grid.appendChild(c);
+  });
+}
+
+/* =================== MISIÓN 2 — Selección por clic (sin arrastrar) =================== */
+function renderMission2() {
+  const root = getRoot();
+  root.innerHTML = `
+    <h2>📐 Misión 2 — Ordena las figuras de menor a mayor</h2>
+    <div class="desc-box">Selecciona las figuras en orden de menor a mayor según su cantidad de lados.</div>
+    <div id="figuresArea" class="figures-area"></div>
+    <div class="drop-zone" id="dropZone">
+      <strong style="color:#333;">Zona de ordenamiento</strong>
+      <div id="orderArea" class="order-area"></div>
+    </div>
+    <div style="text-align:center;margin-top:12px">
+      <button id="m2reset" class="btn secondary">Reiniciar Misión 2</button>
+    </div>
+    <div class="feedback-box" id="feedbackBox"></div>
+  `;
+
+  // figuras (sin rectángulo, con hexágono)
+  const figures = [
+    { name: "Triángulo", color: "#ffc107", sides: 3, key: "triangulo" },
+    { name: "Cuadrado",  color: "#00bcd4", sides: 4, key: "cuadrado" },
+    { name: "Pentágono", color: "#9c27b0", sides: 5, key: "pentagono" },
+    { name: "Hexágono",  color: "#ff8ba7", sides: 6, key: "hexagono" }
+  ];
+
+  const figuresArea = document.getElementById("figuresArea");
+  const orderArea   = document.getElementById("orderArea");
+  const feedback    = document.getElementById("feedbackBox");
+  const btnReset    = document.getElementById("m2reset");
+
+  let placed = [];
+  const shuffled = shuffle([...figures]);
+
+  // crear tarjetas
+  shuffled.forEach(fig => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.dataset.sides = fig.sides;
+    card.innerHTML = `
+      <div class="swatch" style="background:${fig.color}">
+        ${svgShape(fig.key, "white", 70)}
+      </div>
+      <div style="margin-top:8px;font-weight:800">${fig.name}</div>
+    `;
+    card.addEventListener("click", () => selectFigure(fig, card));
+    figuresArea.appendChild(card);
+  });
+
+  function selectFigure(fig, card) {
+    const sides = fig.sides;
+
+    // si ya la escogió, no la puede repetir
+    if (placed.includes(sides)) {
+      feedback.innerHTML = `<div class="error-msg">Ya seleccionaste esa figura.</div>`;
+      setTimeout(() => (feedback.innerHTML = ""), 700);
+      return;
+    }
+
+    // agregar visualmente abajo
+    const newCard = document.createElement("div");
+    newCard.className = "card";
+    newCard.style.animation = "pop .3s ease";
+    newCard.innerHTML = `
+      <div class="swatch" style="background:${fig.color}">
+        ${svgShape(fig.key, "white", 70)}
+      </div>
+      <div style="margin-top:8px;font-weight:800">${fig.name}</div>
+    `;
+    orderArea.appendChild(newCard);
+
+    placed.push(sides);
+    card.style.opacity = "0.5";
+    card.style.pointerEvents = "none";
+
+    checkOrder();
+  }
+
+  function checkOrder() {
+  if (placed.length === figures.length) {
+    const correct = [...placed].sort((a, b) => a - b);
+    if (JSON.stringify(placed) === JSON.stringify(correct)) {
+      feedback.innerHTML = `<div class="success-msg">🎉 ¡Muy bien! Orden correcto.</div>`;
+      confetti(25);
+      setTimeout(() => renderGuide(), 1200);
+    } else {
+      // ✨ NUEVO EFECTO DE SACUDIDA ✨
+      const cards = orderArea.querySelectorAll(".card");
+      cards.forEach(card => {
+        card.style.animation = "shake 0.4s ease";
+        setTimeout(() => card.style.animation = "", 400);
+      });
+
+      feedback.innerHTML = `<div class="error-msg">❌ Orden incorrecto. Intenta de nuevo.</div>`;
+      setTimeout(() => {
+        placed = [];
+        orderArea.innerHTML = "";
+        feedback.innerHTML = "";
+      }, 900);
+    }
+  }
+}
+
+  btnReset.addEventListener("click", () => renderMission2());
+}
+
+/* ------------------ Guía antes de Misión 3 ------------------*/
+function renderGuide(){
+  const root = getRoot(); 
+  root.innerHTML = `
+    <h2>📘 Mini guía: Área y Perímetro</h2>
+    <div class="desc-box">Toca cada tarjeta para descubrir su información. Esto te ayudará en la Misión 3.</div>
+    <div class="row" id="flipCards"></div>
+    <div style="text-align:center;margin-top:22px">
+      <button id="gotoM3" class="btn">Entendido — Ir a la Misión 3</button>
+    </div>
+  `;
+
+  const cardsData = [
+    {
+      title: 'Perímetro',
+      color: '#9cd3ff',
+      text: 'Es la suma del contorno o los lados de una figura. Es como “caminar alrededor”.',
+      example: '👉 Perímetro del cuadrado = 4 × lado'
+    },
+    {
+      title: 'Área',
+      color: '#a6f5c2',
+      text: 'Es el espacio que ocupa una figura. Se mide en cm².',
+      example: '👉 Área = base × altura (rectángulo)'
+    },
+    {
+      title: 'Observa',
+      color: '#d6b3ff',
+      text: 'Dos figuras diferentes pueden tener el mismo perímetro o la misma área.',
+      example: '👉 Lo descubrirás en la misión 3'
+    }
+  ];
+
+  const container = document.getElementById('flipCards');
+
+  cardsData.forEach(c => {
+    const card = document.createElement('div');
+    card.className = 'flip-card';
+    card.innerHTML = `
+      <div class="flip-inner">
+        <div class="flip-front" style="background:${c.color}">
+          <h3>${c.title}</h3>
+          <p>Toca para ver más 👇</p>
+        </div>
+        <div class="flip-back" style="background:${c.color}">
+          <p style="font-weight:600;">${c.text}</p>
+          <p style="margin-top:10px;font-weight:800;">${c.example}</p>
+        </div>
+      </div>
+    `;
+    card.addEventListener('click', ()=>{
+      card.classList.toggle('flipped');
+      const audio = new Audio('https://cdn.pixabay.com/download/audio/2022/03/15/audio_5d5a83f68a.mp3?filename=click-124467.mp3');
+      audio.volume = 0.2;
+      audio.play();
+    });
+    container.appendChild(card);
+  });
+
+  document.getElementById('gotoM3').addEventListener('click', ()=> renderMission3());
+
+  // estilos dinámicos para la animación
+  const style = document.createElement('style');
+  style.textContent = `
+    .flip-card {
+      background: transparent;
+      width: 230px;
+      height: 180px;
+      perspective: 1000px;
+      cursor: pointer;
+    }
+    .flip-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.8s;
+      transform-style: preserve-3d;
+      box-shadow: var(--shadow);
+      border-radius: 16px;
+    }
+    .flip-card.flipped .flip-inner {
+      transform: rotateY(180deg);
+    }
+    .flip-front, .flip-back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border-radius: 16px;
+      backface-visibility: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+      font-size: 1rem;
+    }
+    .flip-front h3 {
+      font-family: 'Fredoka One', cursive;
+      margin: 0;
+      color: #1a237e;
+      font-size: 1.4rem;
+    }
+    .flip-back {
+      transform: rotateY(180deg);
+      color: #1a237e;
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+/* ===================== MISIÓN 3 — Parte A (selección) + Parte B (unir automático con dos rondas) ===================== */
+function renderMission3(){
+  const root = getRoot();
+  root.innerHTML = `
+    <h2>🔁 Misión 3 — Compara Área y Perímetro</h2>
+    <div class="desc-box" id="m3desc">Parte A: Selecciona dos tarjetas que tengan <strong>el mismo perímetro</strong> pero <strong>áreas diferentes</strong>.</div>
+    <div id="m3content"></div>
+    <div class="feedback-box" id="m3fb"></div>
+  `;
+
+  const content = document.getElementById('m3content');
+  const fb = document.getElementById('m3fb');
+
+  // helpers
+  function perOf(sides){ return sides.reduce((a,b)=>a+b,0); }
+  function areaOf(obj){
+    if(obj.kind==='cuadrado'){ const s=obj.sides[0]; return s*s; }
+    if(obj.kind==='rectangulo'){ return obj.sides[0]*obj.sides[1]; }
+    if(obj.kind==='triangulo'){ const [a,b,c]=obj.sides; const p=(a+b+c)/2; return Math.sqrt(Math.max(0,p*(p-a)*(p-b)*(p-c))); }
+    if(obj.kind==='pentagono'){ const s=obj.sides[0]; return (1/4)*Math.sqrt(5*(5+2*Math.sqrt(5)))*s*s; }
+    return 0;
+  }
+  const mk = d => ({...d, per:perOf(d.sides), area:areaOf(d)});
+
+  /* ===================== PARTE A ===================== */
+  const figsA = [
+    mk({name:'Cuadrado 4×4', kind:'cuadrado', color:'#00bcd4', sides:[4,4,4,4]}),
+    mk({name:'Rectángulo 6×2', kind:'rectangulo', color:'#66d9a8', sides:[6,2,6,2]}),
+    mk({name:'Triángulo 5-5-6', kind:'triangulo', color:'#ffc107', sides:[5,5,6]}),
+    mk({name:'Pentágono 5', kind:'pentagono', color:'#9c27b0', sides:[5,5,5,5,5]})
+  ];
+
+  function renderPartA(){
+    fb.innerHTML='';
+    content.innerHTML = `
+      <div style="text-align:center;font-weight:800;margin-bottom:10px">Parte A — Selecciona dos tarjetas con el mismo perímetro y áreas diferentes</div>
+      <div class="cards-row" id="Agrid"></div>
+    `;
+    const Agrid = document.getElementById('Agrid');
+    const shuffled = shuffle([...figsA]);
+    let selected=[];
+
+    shuffled.forEach(f=>{
+      const c=document.createElement('div'); c.className='card';
+      c.innerHTML=`
+        <div class="swatch" style="background:${f.color}">${svgShape(f.kind,'white',68)}</div>
+        <div style="font-weight:800;margin-top:8px">${f.name}</div>
+        <div class="small">Lados: ${f.sides.join(' cm, ')} cm</div>
+        <div class="small">P=${f.per} cm · A=${f.area.toFixed(1)} cm²</div>
+      `;
+      c.addEventListener('click',()=>{
+        if(c.classList.contains('chosen')) return;
+        c.classList.add('chosen'); c.style.outline='3px solid rgba(46,204,113,0.18)';
+        selected.push({f,c});
+        if(selected.length===2) evaluate();
+      });
+      Agrid.appendChild(c);
+    });
+
+    function evaluate(){
+      const [a,b]=selected.map(x=>x.f);
+      const samePer=Math.abs(a.per-b.per)<0.01;
+      const diffArea=Math.abs(a.area-b.area)>0.01;
+      if(samePer && diffArea){
+        fb.innerHTML='<div class="success-msg">✅ ¡Excelente! Mismo perímetro, áreas distintas.</div>';
+        confetti(20);
+        setTimeout(()=>renderPartB(),1000);
+      } else {
+        fb.innerHTML='<div class="error-msg">❌ Observa mejor las medidas.</div>';
+        selected.forEach(s=>{ s.c.classList.remove('chosen'); s.c.style.outline=''; });
+        selected=[];
+        setTimeout(()=>fb.innerHTML='',1000);
+      }
+    }
+  }
+/* ===================== PARTE B ===================== */
+function renderPartB(){
+  fb.innerHTML='';
+  content.innerHTML=`
+    <div style="text-align:center;font-weight:800;margin-bottom:10px">Parte B — Une con líneas las figuras correctas</div>
+    <div id="Bwrap" style="display:flex;gap:20px;align-items:flex-start;position:relative;background:rgba(255,255,255,0.85);border:2px dashed #ddd;border-radius:12px;padding:10px;">
+      <div style="flex:1;text-align:center;">
+        <div id="BtitleL" style="font-weight:800;margin-bottom:8px"></div>
+        <div id="leftCol" style="display:flex;flex-direction:column;gap:12px;align-items:center"></div>
+      </div>
+      <div style="flex:1;text-align:center;">
+        <div id="BtitleR" style="font-weight:800;margin-bottom:8px"></div>
+        <div id="rightCol" style="display:flex;flex-direction:column;gap:12px;align-items:center"></div>
+      </div>
+      <svg id="lineSVG" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></svg>
+    </div>
+    <div class="feedback-box" id="Bfb" style="margin-top:12px"></div>
+  `;
+
+  /** ============================================================
+      SOLO UNA PAREJA CORRECTA POR CADA RONDA
+      ============================================================ */
+  const rounds = [
+    {
+      title: 'Ronda 1 — Mismo perímetro, áreas distintas',
+      mode: 'samePer_diffArea',
+      // Solo 1 pareja correcta posible
+      left: [
+        mk({name:'Cuadrado 3×3',kind:'cuadrado',color:'#00bcd4',sides:[4,4,4,4]}),
+        // incorrecta
+        mk({name:'Rectángulo 5×1',kind:'rectangulo',color:'#66d9a8',sides:[5,1,5,1]})
+      ],
+      right: [
+        // ESTA es la pareja correcta (mismo perímetro)
+        mk({name:'Triángulo 4-4-4',kind:'triangulo',color:'#ffc107',sides:[4,4,4]}),
+        // incorrecta
+        mk({name:'Pentágono 3',kind:'pentagono',color:'#9c27b0',sides:[3,3,3,3,3]})
+      ]
+    },
+
+    {
+      title: 'Ronda 2 — Misma área, perímetros distintos',
+      mode: 'sameArea_diffPer',
+      // Solo 1 pareja correcta posible
+      left: [
+        mk({name:'Rectángulo 5×4',kind:'rectangulo',color:'#ff66c4',sides:[5,4,5,4]}),
+        // incorrecto
+        mk({name:'Rectángulo 8×3',kind:'rectangulo',color:'#66d9a8',sides:[8,3,8,3]})
+      ],
+      right: [
+        // ESTA es la pareja correcta (misma área)
+        mk({name:'Cuadrado 4×4',kind:'cuadrado',color:'#00bcd4',sides:[4,4,4,4]}),
+        // incorrecto
+        mk({name:'Rectángulo 12×2',kind:'rectangulo',color:'#ffc107',sides:[12,2,12,2]})
+      ]
+    }
+  ];
+
+  const leftCol=document.getElementById('leftCol'),
+        rightCol=document.getElementById('rightCol'),
+        lineSVG=document.getElementById('lineSVG'),
+        Bfb=document.getElementById('Bfb'),
+        wrap=document.getElementById('Bwrap');
+
+  let roundIndex=0, selectedLeft=null, matched=0;
+
+  function loadRound(){
+    lineSVG.innerHTML='';
+    leftCol.innerHTML='';
+    rightCol.innerHTML='';
+    selectedLeft=null;
+    matched=0;
+    Bfb.innerHTML='';
+
+    const R = rounds[roundIndex];
+    document.getElementById('BtitleL').textContent = R.title;
+    document.getElementById('BtitleR').textContent = 'Selecciona su pareja';
+
+    function createCard(data, side){
+      const c=document.createElement('div');
+      c.className='card';
+      c.style.width='180px';
+      c.innerHTML=`
+        <div class="swatch" style="background:${data.color};width:140px;height:80px">${svgShape(data.kind,'white',60)}</div>
+        <div style="font-weight:800;margin-top:6px">${data.name}</div>
+        <div class="small">P=${data.per} cm · A=${data.area.toFixed(1)} cm²</div>`;
+
+      if(side==='L') c.addEventListener('click',()=>selectLeft(c,data));
+      else c.addEventListener('click',()=>selectRight(c,data));
+
+      return c;
+    }
+
+    shuffle(R.left).forEach(f => leftCol.appendChild(createCard(f,'L')));
+    shuffle(R.right).forEach(f => rightCol.appendChild(createCard(f,'R')));
+  }
+
+  function selectLeft(node,obj){
+    if(node.style.opacity==='0.4') return;
+    leftCol.querySelectorAll('.card').forEach(n => n.style.outline='');
+    node.style.outline='3px solid rgba(46,204,113,0.18)';
+    selectedLeft = {node,obj};
+  }
+
+  function selectRight(node,obj){
+    if(!selectedLeft){
+      Bfb.innerHTML='<div class="error-msg">Selecciona primero una figura izquierda.</div>';
+      setTimeout(()=>Bfb.innerHTML='',900);
+      return;
+    }
+
+    const wrapRect = wrap.getBoundingClientRect(),
+          lRect = selectedLeft.node.getBoundingClientRect(),
+          rRect = node.getBoundingClientRect();
+
+    const x1 = lRect.left - wrapRect.left + lRect.width/2,
+          y1 = lRect.top  - wrapRect.top  + lRect.height/2,
+          x2 = rRect.left - wrapRect.left + rRect.width/2,
+          y2 = rRect.top  - wrapRect.top  + rRect.height/2;
+
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',x1);
+    line.setAttribute('y1',y1);
+    line.setAttribute('x2',x1);
+    line.setAttribute('y2',y1);
+    line.setAttribute('stroke','#333');
+    line.setAttribute('stroke-width','3');
+    lineSVG.appendChild(line);
+
+    line.animate([{x2:x1,y2:y1},{x2:x2,y2:y2}],{duration:500,fill:'forwards'});
+
+    const eps = 0.01;
+    const mode = rounds[roundIndex].mode;
+    const A = selectedLeft.obj, B = obj;
+
+    let correct = false;
+
+    if(mode==='samePer_diffArea'){
+      correct = Math.abs(A.per - B.per)<eps && Math.abs(A.area - B.area)>eps;
+    }
+    else if(mode==='sameArea_diffPer'){
+      correct = Math.abs(A.area - B.area)<eps && Math.abs(A.per - B.per)>eps;
+    }
+
+    if(correct){
+      confetti(10);
+      Bfb.innerHTML='<div class="success-msg">✅ Correcto</div>';
+      selectedLeft.node.style.opacity=node.style.opacity='0.4';
+      selectedLeft.node.style.outline=node.style.outline='';
+      matched++;
+      selectedLeft=null;
+
+      if(matched===1){
+        setTimeout(()=>{
+          roundIndex++;
+          if(roundIndex < rounds.length){
+            loadRound();
+          }else{
+            Bfb.innerHTML='<div class="success-msg">🎉 ¡Completaste la misión!</div>';
+            confetti(25);
+            setTimeout(()=>renderTest(),1000);
+          }
+        },900);
+      }
+
+    } else {
+      line.setAttribute('stroke','red');
+      Bfb.innerHTML='<div class="error-msg">❌ No corresponde.</div>';
+      setTimeout(()=>{
+        line.remove();
+        Bfb.innerHTML='';
+      },900);
+
+      selectedLeft.node.style.outline='';
+      selectedLeft=null;
+    }
+  }
+
+  loadRound();
+}
+
+  renderPartA();
+}
+     /* ============================================
+   TEST DE RAZONAMIENTO — NIVEL 1 (Re-diseñado)
+   Estética pastel + tarjetas flip + letra grande
+   ============================================ */
+function renderTest(){
+  const root = getRoot();
+  root.innerHTML = `
+    <h2 style="font-size:2rem;">🧠 Test de Razonamiento — Nivel 1</h2>
+    <div class="desc-box" style="font-size:1.3rem;">Responde las 5 preguntas. Necesitas mínimo 4 para pasar al Nivel 2.</div>
+    <div id="testArea"></div>
+    <div class="feedback-box" id="testFb" style="font-size:1.3rem;"></div>
+  `;
+
+  const testArea = document.getElementById('testArea');
+  const testFb   = document.getElementById('testFb');
+
+  /* --- Preguntas definitivas (nivel adecuado, sin azar) --- */
+ const Q = [
+  {
+    q: "¿Cuál de estas figuras es un triángulo?",
+    opts: [
+      {html: svgShape('cuadrado', '#00BCD4', 80), correct:false},
+      {html: svgShape('triangulo', '#FFC107', 80), correct:true},
+      {html: svgShape('pentagono', '#9C27B0', 80), correct:false}
+    ]
+  },
+
+  {
+    q: "¿Qué figura tiene MÁS lados?",
+    opts: [
+      {html: svgShape('triangulo', '#FFC107', 80), correct:false},
+      {html: svgShape('cuadrado', '#00BCD4', 80), correct:false},
+      {html: svgShape('hexagono', '#FF66C4', 80), correct:true}
+    ]
+  },
+
+  {
+    q: "¿Cuál figura NO tiene lados rectos?",
+    opts: [
+      {html: svgShape('circulo', '#FF8A65', 80), correct:true},
+      {html: svgShape('pentagono', '#9C27B0', 80), correct:false},
+      {html: svgShape('cuadrado', '#00BCD4', 80), correct:false}
+    ]
+  },
+
+  {
+    q: "Observa las medidas. ¿Cuál tiene MAYOR perímetro?",
+    opts: [
+      {
+        html: `
+          ${svgShape('cuadrado', '#00BCD4', 80)}
+          <div class="small">Cuadrado — Lados 4 cm</div>
+          <div class="small">P = 16 cm</div>
+        `,
+        correct:false
+      },
+      {
+        html: `
+          ${svgShape('rectangulo', '#4CAF50', 80)}
+          <div class="small">Rectángulo — Lados 6 y 2</div>
+          <div class="small">P = 16 cm</div>
+        `,
+        correct:false
+      },
+      {
+        html: `
+          <div class="small"><b>Ninguno — Tienen el mismo perímetro</b></div>
+        `,
+        correct:true
+      }
+    ]
+  },
+
+  {
+    q: "¿Cuál figura ocupa MÁS espacio?",
+    opts: [
+      {
+        html: `
+          ${svgShape('cuadrado', '#00BCD4', 80)}
+          <div class="small">Lado = 2 cm (Área = 4 cm²)</div>
+        `,
+        correct:false
+      },
+      {
+        html: `
+          ${svgShape('cuadrado', '#00BCD4', 80)}
+          <div class="small">Lado = 5 cm (Área = 25 cm²)</div>
+        `,
+        correct:true
+      },
+      {
+        html: `
+          ${svgShape('triangulo', '#FFC107', 80)}
+          <div class="small">Lados 3–3–3</div>
+        `,
+        correct:false
+      }
+    ]
+  }
+];
+  let idx = 0;
+  let score = 0;
+
+  /* --- Mostrar cada pregunta --- */
+  function showQ() {
+    testArea.innerHTML = '';
+    testFb.innerHTML = '';
+
+    const item = Q[idx];
+
+    const qbox = document.createElement('div');
+    qbox.style.textAlign = 'center';
+    qbox.innerHTML = `
+      <div style="font-weight:900; margin-bottom:18px; font-size:1.4rem;">
+        ${item.q}
+      </div>
+    `;
+
+    const optsDiv = document.createElement('div');
+    optsDiv.style.display = 'flex';
+    optsDiv.style.justifyContent = 'center';
+    optsDiv.style.flexWrap = 'wrap';
+    optsDiv.style.gap = '16px';
+
+    /* --- Botones de opciones --- */
+    item.opts.forEach(o => {
+      const b = document.createElement('div');
+      b.className = 'card';
+      b.style.width = '260px';
+      b.style.padding = '14px';
+      b.style.fontSize = '1.2rem';
+      b.style.cursor = 'pointer';
+
+      b.innerHTML = `<div style="padding:8px">${o.html}</div>`;
+
+      b.addEventListener('click', () => {
+        if(o.correct) {
+          testFb.innerHTML = '<div class="success-msg">✔ Correcto</div>';
+          confetti(14);
+          score++;
+        } else {
+          testFb.innerHTML = '<div class="error-msg">✘ Incorrecto</div>';
+        }
+
+        setTimeout(() => {
+          idx++;
+          if(idx < Q.length) showQ();
+          else finish();
+        }, 900);
+      });
+
+      optsDiv.appendChild(b);
+    });
+
+    qbox.appendChild(optsDiv);
+    testArea.appendChild(qbox);
+  }
+
+  /* --- Final del test --- */
+  function finish() {
+    testArea.innerHTML = '';
+
+    const aprobado = score >= 4;
+
+    testArea.innerHTML = `
+      <div style="text-align:center; font-size:1.6rem; font-weight:900;">
+        ${aprobado ? '🎉 ¡Aprobado! — Puedes pasar al Nivel 2' : '🔁 No alcanzaste el mínimo — Repite el Nivel 1'}
+      </div>
+      <div style="margin-top:10px; text-align:center; font-size:1.3rem;">
+        Puntaje: ${score}/5
+      </div>
+      <div style="margin-top:18px; text-align:center;">
+        <button id="restartGame" class="btn secondary" style="font-size:1.2rem;padding:12px 16px;">
+          ${aprobado ? 'Ir al Nivel 2' : 'Reiniciar Nivel 1'}
+        </button>
+      </div>
+    `;
+
+    document.getElementById('restartGame').addEventListener('click', () => {
+      if(aprobado) {
+      renderLevel2();
+      } else {
+        renderMission1();
+      }
+    });
+  }
+
+  showQ();
+}
+/* =================== NIVEL 2 COMPLETO (pegar debajo del Nivel 1) =================== */
+
+/* Colores usados en Nivel 2 (coherentes con estética) */
+const _L2 = {
+  color: { cuadrado:'#00BCD4', rectangulo:'#66D9A8', triangulo:'#FFC107' }
+};
+
+/* ------------------ Modal reutilizable ------------------ */
+function openModal(contentHtml){
+  // remove si existe
+  const existing = document.getElementById('globalModalLevel2');
+  if(existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'globalModalLevel2';
+  overlay.style = `
+    position:fixed; left:0; top:0; width:100%; height:100%;
+    background:rgba(0,0,0,0.45); display:flex; align-items:center; justify-content:center;
+    z-index:9999; padding:18px;
+  `;
+  overlay.innerHTML = `
+    <div style="background:#fff; border-radius:12px; padding:18px; max-width:720px; width:100%; box-shadow:0 8px 30px rgba(2,6,23,0.12);">
+      ${contentHtml}
+      <div style="text-align:center;margin-top:12px">
+        <button id="closeModalBtn" class="btn secondary">Cerrar</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  document.getElementById('closeModalBtn').addEventListener('click', ()=> overlay.remove());
+}
+
+/* ------------------ Punto de entrada PARA FLUIDEZ (sin menú) ------------------ */
+/* renderLevel2 debe mantener su nombre (por compatibilidad). Ahora inicia la Misión 1 para
+   mantener la secuencia fluida como en el Nivel 1. */
+function renderLevel2(){
+  renderLevel2Mission1();
+}
+
+/* ------------------ Mini-guía: Fórmulas de Área (contenido para modal) ------------------ */
+function renderLevel2GuideArea(){
+  // Retornamos el HTML (por si quieres usarlo como página). Pero ahora lo lanzamos en modal desde Misión 1.
+  return `
+    <h3 style="font-weight:900">📘 Guía — Cómo calcular el Área</h3>
+    <p class="small">Toca cada tarjeta para repasar la fórmula y ver un ejemplo.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:12px">
+      <div class="card" style="width:240px;padding:12px">
+        <div style="font-weight:900">Cuadrado</div>
+        <div class="small">A = lado × lado</div>
+        <div class="small" style="margin-top:6px">Ej: lado=4 → A = 4×4 = 16 cm²</div>
+      </div>
+
+      <div class="card" style="width:240px;padding:12px">
+        <div style="font-weight:900">Rectángulo</div>
+        <div class="small">A = base × altura</div>
+        <div class="small" style="margin-top:6px">Ej: b=5, h=3 → A = 5×3 = 15 cm²</div>
+      </div>
+
+      <div class="card" style="width:240px;padding:12px">
+        <div style="font-weight:900">Triángulo</div>
+        <div class="small">A = (base × altura) / 2</div>
+        <div class="small" style="margin-top:6px">Ej: b=6, h=4 → A = (6×4)/2 = 12 cm²</div>
+      </div>
+    </div>
+  `;
+}
+
+/* ------------------ Mini-guía: Encontrar lados a partir del Área (contenido para modal) ------------------ */
+function renderLevel2GuideFindSides(){
+  return `
+    <h3 style="font-weight:900">🔎 Guía — Encontrar lados a partir del Área</h3>
+    <p class="small">Fórmulas para hallar lados cuando conoces el área.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:12px">
+      <div class="card" style="width:240px;padding:12px">
+        <div style="font-weight:900">Cuadrado</div>
+        <div class="small">lado = √Área<br><b>Ej:</b> A=36 → lado=6</div>
+      </div>
+
+      <div class="card" style="width:240px;padding:12px">
+        <div style="font-weight:900">Rectángulo</div>
+        <div class="small">lado faltante = Área ÷ lado conocido<br><b>Ej:</b> A=20, largo=4 → ancho=5</div>
+      </div>
+
+      <div class="card" style="width:240px;padding:12px">
+        <div style="font-weight:900">Triángulo</div>
+        <div class="small">altura = (2 × Área) ÷ base<br><b>Ej:</b> A=15, base=5 → altura=6</div>
+      </div>
+    </div>
+  `;
+}
+
+/* ------------------ Misión 1 (Actividad 1): Calcular áreas y comparar (con guía en modal) ------------------ */
+function renderLevel2Mission1(){
+  const root = getRoot();
+  root.innerHTML = `
+    <h2>🧮 Misión 1 — Calcula el área</h2>
+    <div class="desc-box">
+      Calcula el área de cada figura usando la fórmula adecuada y compáralas.
+      <button id="m1_openGuide" class="btn secondary" style="margin-left:8px;padding:6px 10px;font-size:0.9rem">📘 Guía</button>
+    </div>
+
+    <div id="mission1Area" class="row" style="gap:18px;justify-content:center;margin-top:14px"></div>
+
+    <div style="text-align:center;margin-top:14px">
+      <button id="m1_next" class="btn">Siguiente misión</button>
+    </div>
+
+    <div class="feedback-box" id="m1fb"></div>
+  `;
+
+  // Abrir guía dentro de modal
+  document.getElementById('m1_openGuide').addEventListener('click', ()=>{
+    openModal(renderLevel2GuideArea());
+  });
+
+  const examples = [
+    { kind:'cuadrado', label:'Cuadrado — lado 5 cm', data:[4], formula:'A = lado × lado', correct:25, color:_L2.color.cuadrado },
+    { kind:'rectangulo', label:'Rectángulo — base 4 cm, altura 3 cm', data:[4,3], formula:'A = base × altura', correct:12, color:_L2.color.rectangulo },
+    { kind:'triangulo', label:'Triángulo — base 8 cm, altura 4 cm', data:[8,4], formula:'A = (base × altura) / 2', correct:16, color:_L2.color.triangulo }
+  ];
+
+  const container = document.getElementById('mission1Area');
+  container.innerHTML = '';
+  examples.forEach((ex,i)=>{
+    const box = document.createElement('div');
+    box.className = 'card';
+    box.style.width = '260px';
+    box.innerHTML = `
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+        <div class="swatch" style="background:${ex.color};width:120px;height:120px;border-radius:12px;display:flex;align-items:center;justify-content:center">
+          ${svgShape(ex.kind,'white',90)}
+        </div>
+        <div style="font-weight:900;text-align:center">${ex.label}</div>
+        <div class="small">${ex.formula}</div>
+        <input id="m1_input_${i}" type="number" placeholder="Resultado (cm²)" style="margin-top:8px;padding:8px;border-radius:8px;border:1px solid #ddd;width:140px;text-align:center">
+        <div id="m1_res_${i}" class="small" style="height:18px;margin-top:6px"></div>
+      </div>
+    `;
+    container.appendChild(box);
+  });
+
+  document.getElementById('m1_next').addEventListener('click', ()=>{
+    let correctCnt = 0;
+    examples.forEach((ex,i)=>{
+      const val = Number(document.getElementById(`m1_input_${i}`).value);
+      const resBox = document.getElementById(`m1_res_${i}`);
+      if(!isNaN(val) && Math.abs(val - ex.correct) < 0.001){ resBox.innerHTML = '<span class="success-msg">✔ Correcto</span>'; correctCnt++; }
+      else if(String(document.getElementById(`m1_input_${i}`).value).trim()===''){ resBox.innerHTML = '<span class="small">Ingresa un valor</span>'; }
+      else { resBox.innerHTML = `<span class="error-msg">✘ Incorrecto (resp: ${ex.correct})</span>`; }
+    });
+    const fb = document.getElementById('m1fb');
+    if(correctCnt === examples.length){
+      fb.innerHTML = '<div class="success-msg">¡Perfecto! Comparen cómo varía el área al cambiar las medidas.</div>';
+      confetti(18);
+      setTimeout(()=> renderLevel2Mission2(),900);
+    } else {
+      fb.innerHTML = `<div class="error-msg">Corrige los ejercicios antes de continuar. (${correctCnt}/${examples.length})</div>`;
+      setTimeout(()=> fb.innerHTML = '',1200);
+    }
+  });
+}
+
+/* ------------------ mision 2 ----------------------------*/
+function renderLevel2Mission2(){
+  const root = getRoot();
+  root.innerHTML = `
+    <h2>🔗 Misión 2 — Perímetro y Área (3 pares)</h2>
+    <div class="desc-box">Forma pares (izq → der). Calcula mentalmente el área y encuentra la figura correspondiente.</div>
+    <div id="m2wrap" style="margin-top:16px"></div>
+    <div id="m2_fb" class="feedback-box" style="margin-top:14px"></div>
+    `;
+  
+  // Figuras izquierda
+  const left = [
+    { id:'L1', type:'cuadrado', lado:4, color:_L2.color.cuadrado },   // A=16
+    { id:'L2', type:'rectangulo', base:12, altura:2, color:_L2.color.rectangulo }, // A=24
+    { id:'L3', type:'triangulo', base:12, altura:6, color:_L2.color.triangulo } // A=36
+  ];
+
+  // Figuras derecha: deben coincidir con área de las izquierdas pero mezcladas
+  const right = [
+    { id:'R1', type:'triangulo', base:8, altura:4, color:_L2.color.triangulo }, // A=16 -> L1
+    { id:'R2', type:'rectangulo', base:6, altura:4, color:_L2.color.rectangulo }, // A=24 -> L2
+    { id:'R3', type:'rectangulo', base:9, altura:4, color:_L2.color.rectangulo }  // A=36 -> L3
+  ];
+
+  function areaOf(f){
+    if(f.type==='cuadrado') return f.lado * f.lado;
+    if(f.type==='rectangulo') return f.base * f.altura;
+    if(f.type==='triangulo') return (f.base * f.altura)/2;
+    return 0;
+  }
+
+  // Mezclar derechas
+  function shuffle(arr){ return arr.sort(()=> Math.random()-0.5); }
+  const rightShuffled = shuffle([...right]);
+
+  const wrap = document.getElementById('m2wrap');
+  wrap.innerHTML = `
+    <div style="display:flex;gap:20px;justify-content:center;flex-wrap:wrap">
+      <div style="min-width:260px">
+        <div style="font-weight:800;text-align:center;margin-bottom:8px">Izquierda</div>
+        <div id="m2_left" style="display:flex;flex-direction:column;gap:12px;align-items:center"></div>
+      </div>
+      <div style="min-width:260px">
+        <div style="font-weight:800;text-align:center;margin-bottom:8px">Derecha</div>
+        <div id="m2_right" style="display:flex;flex-direction:column;gap:12px;align-items:center"></div>
+      </div>
+      <div style="min-width:320px">
+        <div style="font-weight:800;text-align:center;margin-bottom:8px">Pares formados</div>
+        <div id="m2_pairs" style="display:flex;flex-direction:column;gap:10px;align-items:center;min-height:220px"></div>
+      </div>
+    </div>
+    <div style="text-align:center;margin-top:8px"><small class="small">Selecciona primero una figura izquierda, luego una derecha para formar un par.</small></div>
+  `;
+
+  const leftCont = document.getElementById('m2_left');
+  const rightCont = document.getElementById('m2_right');
+  const pairsCont = document.getElementById('m2_pairs');
+  let selectedLeft = null;
+  const matchedPairs = [];
+
+  function renderPool(){
+    leftCont.innerHTML = '';
+    rightCont.innerHTML = '';
+
+    left.forEach((f)=>{
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.style.width = '220px';
+      card.style.cursor = 'pointer';
+      card.innerHTML = `
+        <div class="swatch" style="background:${f.color};width:110px;height:90px">${svgShape(f.type,'white',64)}</div>
+        <div style="font-weight:800;margin-top:6px">${f.type==='cuadrado' ? `Cuadrado ${f.lado}×${f.lado}` : f.type==='rectangulo' ? `Rect ${f.base}×${f.altura}` : `Tri ${f.base}×${f.altura}`}</div>
+      `;
+      card.addEventListener('click', ()=>{
+        if(card.classList.contains('done')) return;
+        Array.from(leftCont.children).forEach(n=>n.style.outline='');
+        card.style.outline = '3px solid rgba(46,204,113,0.18)';
+        selectedLeft = {obj:f, node:card};
+      });
+      leftCont.appendChild(card);
+    });
+
+    rightShuffled.forEach((f)=>{
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.style.width = '220px';
+      card.style.cursor = 'pointer';
+      card.innerHTML = `
+        <div class="swatch" style="background:${f.color};width:110px;height:90px">${svgShape(f.type,'white',64)}</div>
+        <div style="font-weight:800;margin-top:6px">${f.type==='cuadrado' ? `Cuadrado ${f.lado}×${f.lado}` : f.type==='rectangulo' ? `Rect ${f.base}×${f.altura}` : `Tri ${f.base}×${f.altura}`}</div>
+      `;
+      card.addEventListener('click', ()=>{
+        if(card.classList.contains('done')) return;
+        if(!selectedLeft){
+          const fb = document.getElementById('m2fb'); fb.innerHTML = '<div class="error-msg">Selecciona primero una figura izquierda.</div>';
+          setTimeout(()=> fb.innerHTML='',900); return;
+        }
+        const leftObj = selectedLeft.obj, rightObj = f;
+       if(areaOf(leftObj)===areaOf(rightObj)){
+    matchedPairs.push([leftObj,rightObj]);
+    selectedLeft.node.classList.add('done'); 
+    selectedLeft.node.style.opacity='0.5';
+    card.classList.add('done'); 
+    card.style.opacity='0.5';
+
+    const pairCard = document.createElement('div');
+    pairCard.className = 'card';
+    pairCard.style.width='420px';
+    pairCard.innerHTML = `
+      <div style="display:flex;gap:12px;align-items:center;justify-content:center">
+        <div class="swatch" style="background:${leftObj.color};width:100px;height:70px">${svgShape(leftObj.type,'white',54)}</div>
+        <div style="font-weight:800">${leftObj.type}</div>
+        <div style="font-weight:900">↔</div>
+        <div class="swatch" style="background:${rightObj.color};width:100px;height:70px">${svgShape(rightObj.type,'white',54)}</div>
+        <div style="font-weight:800">${rightObj.type}</div>
+      </div>
+    `;
+    pairsCont.appendChild(pairCard);
+    selectedLeft.node.style.outline = '';
+    selectedLeft = null;
+
+    // SI COMPLETÓ LOS 3 PARES → AVANZA AUTOMÁTICO
+    if(matchedPairs.length === 3){
+        const fb = document.getElementById('m2_fb');
+        fb.innerHTML = '<div class="success-msg">¡Excelente! Avanzando a la siguiente misión...</div>';
+        confetti(20);
+        setTimeout(()=> renderLevel2Mission3(), 1200);
+    }
+} else {
+    const fb = document.getElementById('m2_fb');
+    fb.innerHTML = '<div class="error-msg">No coinciden las áreas. Intenta otro par.</div>';
+    setTimeout(()=> fb.innerHTML='',900);
+    selectedLeft.node.style.outline = '';
+    selectedLeft = null;
+}    
+    });
+      rightCont.appendChild(card);
+    });
+  }
+  renderPool();
+}
+
+/* ------------------ Misión 3 (Actividad 3): encontrar medidas desde área (con guía en modal) ------------------ */
+function renderLevel2Mission3(){
+  const root = getRoot();
+  root.innerHTML = `
+    <h2>❓ Misión 3 — Encuentra la medida del lado</h2>
+    <div class="desc-box">
+      Observa cada figura con área conocida y calcula la medida solicitada.
+      <button id="m3_openGuide" class="btn secondary" style="margin-left:8px;padding:6px 10px;font-size:0.9rem">📘 Guía</button>
+    </div>
+    <div id="m3box" style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:14px"></div>
+    <div style="text-align:center;margin-top:12px">
+      <button id="m3_to_test" class="btn">Ir al Test Nivel 2</button>
+      <button id="m3_back" class="btn secondary">Volver (repetir Misión 2)</button>
+    </div>
+    <div class="feedback-box" id="m3fb2"></div>
+  `;
+
+  document.getElementById('m3_openGuide').addEventListener('click', ()=> openModal(renderLevel2GuideFindSides()));
+
+  const items = [
+    { id:'I1', kind:'cuadrado', area:49, hint:'lado = √Área', answer:7, color:_L2.color.cuadrado, label:'Cuadrado con A = 49 cm²' },
+    { id:'I2', kind:'rectangulo', area:32, hint:'ancho = Área / largo', answer:8, color:_L2.color.rectangulo, label:'Rectángulo A = 32 cm² (largo = 4 cm)' },
+    { id:'I3', kind:'triangulo', area:36, hint:'altura = 2×Área / base', answer:12, color:_L2.color.triangulo, label:'Triángulo A = 36 cm² (base = 6 cm)' }
+  ];
+
+  const box = document.getElementById('m3box');
+  box.innerHTML = '';
+items.forEach((it, idx)=>{
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.style.width = '300px';
+    card.innerHTML = `
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
+        <div class="swatch" style="background:${it.color};width:160px;height:160px;display:flex;align-items:center;justify-content:center;border-radius:12px;position:relative">
+          ${svgShape(it.kind,'white',120)}
+          <div style="position:absolute;left:20px;top:10px;font-weight:900;font-size:2.2rem">?</div>
+        </div>
+        <div style="font-weight:900;text-align:center">${it.label}</div>
+        ${ it.extra ? `<div class="small">Dato: ${it.extra.known} = ${it.extra.value}</div>` : '' }
+        <input id="m3_input_${idx}" placeholder="Ingresa la medida (unidades)" style="margin-top:8px;padding:8px;border-radius:8px;border:1px solid #ddd;width:160px;text-align:center" type="number">
+        <div id="m3_res_${idx}" class="small" style="height:20px;margin-top:6px"></div>
+      </div>
+    `;
+    box.appendChild(card);
+  });
+  
+  document.getElementById('m3_to_test').addEventListener('click', ()=>{
+    let ok = true;
+    items.forEach((it,i)=>{
+      const val = Number(document.getElementById(`m3_input_${i}`).value);
+      const res = document.getElementById(`m3_res_${i}`);
+      if(!isNaN(val) && Math.abs(val - it.answer) < 0.01){ res.innerHTML = '<span class="success-msg">✔ Correcto</span>'; }
+      else { res.innerHTML = `<span class="error-msg">✘ Corrige (resp: ${it.answer})</span>`; ok = false; }
+    });
+    const fb = document.getElementById('m3fb2');
+    if(ok){ fb.innerHTML = '<div class="success-msg">Bien — Listo para el Test Nivel 2</div>'; confetti(12); setTimeout(()=> renderLevel2Test(),900); }
+    else { fb.innerHTML = '<div class="error-msg">Arregla los ejercicios para poder avanzar al test.</div>'; setTimeout(()=> fb.innerHTML = '',1200); }
+  });
+
+  document.getElementById('m3_back').addEventListener('click', renderLevel2Mission2);
+}
+
+/* ------------------ Test — Nivel 2 (5 preguntas, mínimo 4 para pasar) ------------------ */
+function renderLevel2Test(){
+  const root = getRoot();
+  root.innerHTML = `
+    <h2>🧠 Test — Nivel 2</h2>
+    <div class="desc-box">Responde las 5 preguntas. Necesitas mínimo 4 correctas para pasar.</div>
+    <div id="test2Area" style="margin-top:14px;"></div>
+    <div class="feedback-box" id="test2Fb"></div>
+  `;
+
+  const Q = [
+    {
+      q: "¿Cuál tiene mayor área?",
+      opts: [
+        { html: `${svgShape('cuadrado','#00BCD4',80)}<div class="small">Lado 4 </div>`, correct:false },
+        { html: `${svgShape('cuadrado','#00BCD4',80)}<div class="small">Lado 6 </div>`, correct:true },
+        { html: `${svgShape('rectangulo','#66D9A8',80)}<div class="small">2×8 </div>`, correct:false }
+      ]
+    },
+    {
+      q: "Si A=20 y largo=4, ¿cuál es el ancho?",
+      opts: [
+        { html: `${svgShape('rectángulo','#4CAF50',70)}<div class="small">Ancho = 4</div>`, correct:false },
+        { html: `${svgShape('rectángulo','#4CAF50',70)}<div class="small">Ancho = 5</div>`, correct:true },
+        { html: `${svgShape('rectángulo','#4CAF50',70)}<div class="small">Ancho = 6</div>`, correct:false }
+      ]
+    },
+    {
+      q: "¿Cuál opción explica mejor la relación entre perímetro y área?",
+      opts: [
+        { html: '<div class="small">Si el perímetro es igual, el área siempre es igual</div>', correct:false },
+        { html: '<div class="small">Perímetro y área son conceptos diferentes y pueden variar independientemente</div>', correct:true },
+        { html: '<div class="small">El perímetro mide la cantidad de superficie</div>', correct:false }
+      ]
+    },
+    {
+      q: "¿Cuál es el lado de un cuadrado con A=49?",
+      opts: [
+        { html: `${svgShape('cuadrado','#00BCD4',70)}<div class="small">7</div>`, correct:true },
+        { html: `${svgShape('cuadrado','#00BCD4',70)}<div class="small">14</div>`, correct:false },
+        { html: `${svgShape('cuadrado','#00BCD4',70)}<div class="small">6</div>`, correct:false }
+      ]
+    },
+    {
+      q: "Observa medidas: ¿qué figura tiene mayor perímetro?",
+      opts: [
+        { html: `${svgShape('rectángulo','#FF8A65',70)}<div class="small">4×5 </div>`, correct:false },
+        { html: `${svgShape('rectángulo','#4CAF50',70)}<div class="small">3×8 </div>`, correct:false },
+        { html: `${svgShape('cuadrado','#00BCD4',70)}<div class="small">Lado 6 </div>`, correct:true }
+      ]
+    }
+  ];
+
+  const testArea = document.getElementById('test2Area');
+  const fb = document.getElementById('test2Fb');
+  let idx = 0, score = 0;
+
+  function showQ(){
+    testArea.innerHTML = '';
+    fb.innerHTML = '';
+    const item = Q[idx];
+    const qbox = document.createElement('div');
+    qbox.style.textAlign = 'center';
+    qbox.innerHTML = `<div style="font-weight:900;margin-bottom:16px">${item.q}</div>`;
+    const optsDiv = document.createElement('div');
+    optsDiv.style.display='flex'; optsDiv.style.gap='12px'; optsDiv.style.justifyContent='center'; optsDiv.style.flexWrap='wrap';
+
+    item.opts.forEach(o=>{
+      const b = document.createElement('div');
+      b.className='card';
+      b.style.width='260px';
+      b.style.cursor='pointer';
+      b.innerHTML = `<div style="padding:8px">${o.html}</div>`;
+      b.addEventListener('click', ()=>{
+        if(o.correct){ fb.innerHTML = '<div class="success-msg">✔ Correcto</div>'; score++; confetti(10); }
+        else { fb.innerHTML = '<div class="error-msg">✘ Incorrecto</div>'; }
+        setTimeout(()=>{ idx++; if(idx < Q.length) showQ(); else finish(); }, 800);
+      });
+      optsDiv.appendChild(b);
+    });
+
+    qbox.appendChild(optsDiv);
+    testArea.appendChild(qbox);
+  }
+
+  function finish(){
+    testArea.innerHTML = '';
+    const apro = score >= 4;
+    testArea.innerHTML = `
+      <div style="text-align:center;font-weight:900">${apro? '🎉 ¡Aprobado Nivel 2!':'🔁 No alcanzaste el mínimo'}</div>
+      <div style="text-align:center;margin-top:8px">Puntaje: ${score}/${Q.length}</div>
+      <div style="text-align:center;margin-top:12px">
+       <button id="lvl2_next" class="btn secondary">${apro? 'Seguir al Nivel 3':'Reintentar Nivel 2'}</button>
+       <button id="lvl2_menu" class="btn" style="margin-left:8px">Volver al Menú</button>
+      </div>
+    `;
+    document.getElementById('lvl2_menu').addEventListener('click', renderLevel2);
+    document.getElementById('lvl2_next').addEventListener('click', ()=> {
+      if(apro){
+        if(typeof renderLevel3 === 'function') renderLevel3();
+      } else renderLevel2Mission1();
+    });
+  }
+
+  showQ();
+}
+
+/* =================== FIN NIVEL 2 =================== */
+
+ /* =================== NIVEL 3 — Clasificación u Ordenamiento (Van Hiele) =================== */
+
+/* Colores y constantes para Nivel 3 */
+const _L3 = {
+  color: {
+    triangulo: '#FFC107',
+    cuadrado: '#00BCD4',
+    rectangulo: '#66D9A8',
+    rombo: '#FFB74D',
+    trapecio: '#FF8BA7',
+    pentagono: '#9C27B0',
+    hexagono: '#B39DDB',
+    circulo: '#FF66C4'
+  }
+};
+
+/* ------------------ Punto de entrada para Nivel 3 (menú) ------------------ */
+function renderLevel3(){
+  // directamente renderizamos la misión 3.1 sin menú
+  renderLevel3Mission1();
+}
+
+/* ------------------ Misión 3.1 — Clasificación por propiedades (lados, ángulos) ------------------ */
+function renderLevel3Mission1() {
+  const root = getRoot();
+  root.innerHTML = `
+    <h2>🔎 Misión 1 — Clasifica según propiedades</h2>
+    <div class="desc-box">Arrastra cada figura a la categoría correcta según el número de lados.</div>
+
+    <div style="display:flex;gap:20px;justify-content:center;align-items:flex-start;flex-wrap:wrap;">
+  <div id="l3_1_pool" style="display:flex;flex-wrap:wrap;gap:10px;max-width:300px;justify-content:center">
+    <!-- figuras -->
+  </div>
+  <div id="l3_1_cats" style="display:flex;flex-direction:column;gap:12px;min-width:250px">
+    <!-- categorías -->
+  </div>
+</div>
+
+    <div style="text-align:center;margin-top:12px">
+      <button id="m1_guide" class="btn secondary">Abrir guía</button>
+    </div>
+
+    <div class="feedback-box" id="l3_1_fb"></div>
+  `;
+
+  // figuras con propiedades y colores
+  const figs = [
+    { id:'F1', name:'Triángulo', kind:'triangulo', sides:3, angles:'3 ángulos', color:_L3.color.triangulo },
+    { id:'F2', name:'Cuadrado', kind:'cuadrado', sides:4, angles:'4 ángulos (90°)', color:_L3.color.cuadrado },
+    { id:'F3', name:'Rectángulo', kind:'rectangulo', sides:4, angles:'4 ángulos (90°)', color:_L3.color.rectangulo },
+    { id:'F4', name:'Rombo', kind:'rombo', sides:4, angles:'4 ángulos', color:_L3.color.rombo },
+    { id:'F5', name:'Trapecio', kind:'trapecio', sides:4, angles:'4 ángulos', color:_L3.color.trapecio },
+    { id:'F6', name:'Pentágono', kind:'pentagono', sides:5, angles:'5 ángulos', color:_L3.color.pentagono },
+    { id:'F7', name:'Hexágono', kind:'hexagono', sides:6, angles:'6 ángulos', color:_L3.color.hexagono },
+    { id:'F8', name:'Círculo', kind: 'circulo', sides:0, angles:'Infinitos ángulos', color:_L3.color.circulo }
+  ];
+
+  let state = {}; // figId -> catId
+  let poolOrder = shuffle([...figs]);
+
+  const pool = document.getElementById('l3_1_pool');
+  const cats = document.getElementById('l3_1_cats');
+  const fb = document.getElementById('l3_1_fb');
+
+  const categories = [
+    { id:'C3', title:'3 lados' },
+    { id:'C4', title:'4 lados' },
+    { id:'C5', title:'5 lados' },
+    { id:'C6', title:'6 lados' },
+    { id:'C0', title:'Círculo / sin lados' }
+  ];
+
+  function renderPool(){
+    pool.innerHTML = '';
+    poolOrder.forEach(f=>{
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.style.width = '120px';
+      card.dataset.id = f.id;
+      card.innerHTML = `
+        <div class="swatch" style="background:${f.color};height:70px;width:100px;display:flex;justify-content:center;align-items:center">
+          ${svgShape(f.kind,'white',50)}
+        </div>
+        <div style="font-weight:800;margin-top:4px;text-align:center">${f.name}</div>
+        <div class="small" style="text-align:center">${f.angles}</div>
+      `;
+      card.addEventListener('click', ()=> {
+        Array.from(pool.children).forEach(n=>n.style.outline='');
+        card.style.outline = '3px solid rgba(46,204,113,0.3)';
+        pool.dataset.selected = f.id;
+      });
+      pool.appendChild(card);
+    });
+  }
+
+  function renderCats(){
+    cats.innerHTML = '';
+    categories.forEach(c=>{
+      const box = document.createElement('div');
+      box.className = 'card';
+      box.style.width = '260px';
+      box.style.cursor = 'pointer';
+      box.dataset.cat = c.id;
+      box.innerHTML = `
+        <div style="font-weight:900;text-align:center">${c.title}</div>
+        <div style="min-height:10px;margin-top:6px" id="list_${c.id}"></div>
+      `;
+      box.addEventListener('click', ()=>{
+        const selectedId = pool.dataset.selected;
+        if(!selectedId) return;
+        state[selectedId] = c.id;
+        updateCats();
+        pool.dataset.selected = '';
+        Array.from(pool.children).forEach(n=>n.style.outline='');
+
+        // verificación automática al completar todas
+        if(Object.keys(state).length === figs.length) checkAnswers();
+      });
+      cats.appendChild(box);
+    });
+  }
+
+  function updateCats(){
+    categories.forEach(c=>{
+      const list = document.getElementById(`list_${c.id}`);
+      if(list){
+        list.innerHTML = '';
+        Object.entries(state).forEach(([figId, catId])=>{
+          if(catId===c.id){
+            const f = figs.find(x=>x.id===figId);
+            const el = document.createElement('div'); 
+            el.className='small'; 
+            el.textContent = f.name;
+            list.appendChild(el);
+          }
+        });
+      }
+    });
+  }
+
+  function checkAnswers(){
+    let correct = 0;
+    Object.entries(state).forEach(([figId, catId])=>{
+      const f = figs.find(x=>x.id===figId);
+      const expected = (f.sides === 0) ? 'C0' : (f.sides === 3) ? 'C3' : (f.sides ===5) ? 'C5' : (f.sides ===6) ? 'C6' : (f.sides ===4) ? 'C4' : null;
+      if(expected===catId) correct++;
+    });
+    if(correct === figs.length){
+      fb.innerHTML = `<div class="success-msg">🎉 ¡Perfecto! Todas las clasificaciones son correctas.</div>`;
+      confetti(20);
+      setTimeout(renderLevel3Mission2,1200);
+    } else {
+      fb.innerHTML = `<div class="error-msg">Has acertado ${correct}/${figs.length}. Revisa las asignaciones.</div>`;
+    }
+  }
+
+  // guía modal
+  document.getElementById('m1_guide').addEventListener('click', ()=>{
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+
+    const figsHtml = figs.map(f => `
+      <div style="display:flex;flex-direction:column;align-items:center;margin:6px">
+        <div class="swatch" style="background:${f.color};height:60px;width:60px;display:flex;justify-content:center;align-items:center">
+          ${svgShape(f.kind,'white',40)}
+        </div>
+        <div style="font-weight:800;margin-top:4px">${f.name}</div>
+        <div class="small">${f.sides} lados, ${f.angles}</div>
+      </div>
+    `).join('');
+
+    overlay.innerHTML = `
+      <div class="modal-card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-weight:900;font-size:1.1rem">Guía rápida — Lados y ángulos</div>
+          <button id="closeGuide1" class="btn secondary">Cerrar</button>
+        </div>
+        <hr style="margin:8px 0"/>
+        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-bottom:12px">
+          ${figsHtml}
+        </div>
+        <p><b>Tip:</b> Cuenta los lados. Los círculos no tienen lados. Observa los ángulos de figuras con 4 lados.</p>
+        <div style="text-align:center;margin-top:10px"><button id="guideOk1" class="btn">Entendido</button></div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    document.getElementById('closeGuide1').addEventListener('click', ()=> overlay.remove());
+    document.getElementById('guideOk1').addEventListener('click', ()=> overlay.remove());
+  });
+
+  renderPool();
+  renderCats();
+}
+/* ------------------ Misión 3.2 — Clasificación por familia + subtipo (visual) ------------------ */
+function renderLevel3Mission2() {
+  const root = getRoot();
+  root.innerHTML = `
+    <h2>🧭 Misión 3.2 — Determina la familia y subtipo</h2>
+    <div style="text-align:center;margin-top:12px">
+      <button id="m2_guide" class="btn secondary">Abrir guía</button>
+    </div>
+    <div id="l3_2_area" style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:12px"></div>
+    <div class="feedback-box" id="l3_2_fb"></div>
+  `;
+
+  // items: cada uno tiene id, tipo, subtipo correcto y svg para mostrar
+  const items = [
+  { id:'A1', kind:'triangulo', subtype:'Equilátero', correctFamily:'Triángulo', correctSubtype:'Equilátero', svg:'trianguloEquilatero', color:'#f94144' },
+  { id:'A2', kind:'triangulo', subtype:'Isósceles', correctFamily:'Triángulo', correctSubtype:'Isósceles', svg:'trianguloIsosceles', color:'#f3722c' },
+  { id:'A3', kind:'triangulo', subtype:'Escaleno', correctFamily:'Triángulo', correctSubtype:'Escaleno', svg:'trianguloEscaleno', color:'#f9c74f' },
+  { id:'B1', kind:'cuadrilatero', subtype:'Cuadrado', correctFamily:'Cuadrilátero', correctSubtype:'Cuadrado', svg:'cuadrado', color:'#90be6d' },
+  { id:'B2', kind:'cuadrilatero', subtype:'Rectángulo', correctFamily:'Cuadrilátero', correctSubtype:'Rectángulo', svg:'rectangulo', color:'#43aa8b' },
+  { id:'B3', kind:'cuadrilatero', subtype:'Rombo', correctFamily:'Cuadrilátero', correctSubtype:'Rombo', svg:'rombo', color:'#577590' },
+  { id:'B4', kind:'cuadrilatero', subtype:'Trapecio', correctFamily:'Cuadrilátero', correctSubtype:'Trapecio', svg:'trapecio', color:'#277da1' },
+  { id:'C1', kind:'poligono', subtype:'Regular', correctFamily:'Polígono', correctSubtype:'Regular', svg:'pentagono', color:'#f94144' },
+  { id:'C2', kind:'poligono', subtype:'Irregular', correctFamily:'Polígono', correctSubtype:'Irregular', svg:'pentagonoIrregular', color:'#f3722c' }
+];
+
+  const area = document.getElementById('l3_2_area');
+  const fb = document.getElementById('l3_2_fb');
+  const answers = {}; // id -> {family, subtype}
+
+  function renderItems() {
+    area.innerHTML = '';
+
+    function shuffleArray(arr){
+      for(let i = arr.length - 1; i > 0; i--){
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    const shuffledItems = shuffleArray([...items]); // clona y mezcla
+
+    shuffledItems.forEach((it) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.style.width = '180px';
+      card.style.display = 'flex';
+      card.style.flexDirection = 'column';
+      card.style.alignItems = 'center';
+      card.style.gap = '8px';
+
+      card.innerHTML = `
+        <div style="height:80px;width:80px;display:flex;justify-content:center;align-items:center">
+         ${svgShape(it.svg, it.color, 60)}
+        </div>
+        <select data-id="${it.id}" class="l3_family" style="padding:6px;border-radius:6px;border:1px solid #ddd;width:140px">
+          <option value="">Selecciona familia</option>
+          <option value="Triángulo">Triángulo</option>
+          <option value="Cuadrilátero">Cuadrilátero</option>
+          <option value="Polígono">Polígono</option>
+        </select>
+        <select data-id="${it.id}" class="l3_subtype" style="padding:6px;border-radius:6px;border:1px solid #ddd;width:140px">
+          <option value="">Selecciona subtipo</option>
+        </select>
+      `;
+      area.appendChild(card);
+    });
+
+    // Eventos familia → actualizar subtipo
+    area.querySelectorAll('.l3_family').forEach(sel => {
+      sel.addEventListener('change', (e) => {
+        const id = e.target.dataset.id;
+        const subtypeSel = area.querySelector(`.l3_subtype[data-id="${id}"]`);
+        const family = e.target.value;
+        subtypeSel.innerHTML = `<option value="">Selecciona subtipo</option>`;
+
+        if (family === 'Triángulo') ['Equilátero','Isósceles','Escaleno'].forEach(o => subtypeSel.appendChild(new Option(o,o)));
+        else if (family === 'Cuadrilátero') ['Cuadrado','Rectángulo','Rombo','Trapecio'].forEach(o => subtypeSel.appendChild(new Option(o,o)));
+        else if (family === 'Polígono') ['Regular','Irregular'].forEach(o => subtypeSel.appendChild(new Option(o,o)));
+
+        answers[id] = answers[id] || {};
+        answers[id].family = family;
+
+        // Verificación automática al completar todas
+        if(Object.keys(answers).length === items.length &&
+           Object.values(answers).every(a => a.family && a.subtype)) checkAnswers();
+      });
+    });
+
+    area.querySelectorAll('.l3_subtype').forEach(sel => {
+      sel.addEventListener('change', (e) => {
+        const id = e.target.dataset.id;
+        answers[id] = answers[id] || {};
+        answers[id].subtype = e.target.value;
+
+        // Verificación automática al completar todas
+        if(Object.keys(answers).length === items.length &&
+           Object.values(answers).every(a => a.family && a.subtype)) checkAnswers();
+      });
+    });
+  }
+
+  function checkAnswers() {
+    let correct = 0;
+    items.forEach(it => {
+      const a = answers[it.id];
+      if(a && a.family === it.correctFamily && a.subtype === it.correctSubtype) correct++;
+    });
+    if(correct === items.length){
+      fb.innerHTML = `<div class="success-msg">🎉 ¡Perfecto! Todas las clasificaciones son correctas.</div>`;
+      confetti(20);
+      setTimeout(renderLevel3Mission3, 1200);
+    } else {
+      fb.innerHTML = `<div class="error-msg">Acertaste ${correct}/${items.length}. Revisa la guía y vuelve a intentar.</div>`;
+    }
+  }
+
+  // Guía modal estilo Nivel 2
+  document.getElementById('m2_guide').addEventListener('click', ()=>{
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+
+    const itemsHtml = items.map(f => `
+      <div style="display:flex;flex-direction:column;align-items:center;margin:6px">
+        <div class="swatch" style="background:steelblue;height:60px;width:60px;display:flex;justify-content:center;align-items:center">
+          ${svgShape(f.svg,'white',40)}
+        </div>
+        <div style="font-weight:800;margin-top:4px;text-align:center">${f.correctFamily} — ${f.correctSubtype}</div>
+      </div>
+    `).join('');
+
+    overlay.innerHTML = `
+      <div class="modal-card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-weight:900;font-size:1.1rem">Guía visual — Familias y subtipos</div>
+          <button id="closeGuide2" class="btn secondary">Cerrar</button>
+        </div>
+        <hr style="margin:8px 0"/>
+        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-bottom:12px">
+          ${itemsHtml}
+        </div>
+        <div style="text-align:center;margin-top:10px"><button id="guideOk2" class="btn">Entendido</button></div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    document.getElementById('closeGuide2').addEventListener('click', ()=> overlay.remove());
+    document.getElementById('guideOk2').addEventListener('click', ()=> overlay.remove());
+  });
+
+  renderItems();
+}
+/* ------------------ Misión 3.3 — Aplicación práctica (3 mini-sesiones con preguntas de opción múltiple) ------------------ */
+function renderLevel3Mission3() {
+  const root = getRoot();
+  root.innerHTML = `
+    <h2>🧩 Misión 3.3 — Aplicación práctica (preguntas de opción múltiple)</h2>
+    <div class="desc-box">Tres mini-sesiones: (A) Medidas & Área, (B) Familia útil, (C) Regularidad. Elige una sesión.</div>
+    <div style="display:flex;gap:10px;justify-content:center;margin-top:10px">
+      <button id="m3A" class="btn">Sección A — Medidas (Área/Perímetro)</button>
+      <button id="m3B" class="btn secondary">Sección B — Familia útil</button>
+      <button id="m3C" class="btn">Sección C — Regular / Irregular</button>
+      <button id="m3_back" class="btn secondary">Volver al Nivel 3</button>
+    </div>
+    <div id="m3_content" style="margin-top:14px"></div>
+    <div class="feedback-box" id="m3_fb"></div>
+  `;
+
+  document.getElementById('m3A').addEventListener('click', () => renderM3Section('A'));
+  document.getElementById('m3B').addEventListener('click', () => renderM3Section('B'));
+  document.getElementById('m3C').addEventListener('click', () => renderM3Section('C'));
+  document.getElementById('m3_back').addEventListener('click', renderLevel3);
+
+  // ----------------- Preguntas Secciones -----------------
+  const QA = [
+    { q: '¿Cuál de las siguientes figuras tiene el área más grande para cubrir una superficie de 20 m²?',
+      opts: [
+        { t: 'Cuadrado 3 m × 3 m', val: 'A' },
+        { t: 'Rectángulo 4 m × 5 m', val: 'B' },
+        { t: 'Triángulo base 8 m × altura 5 m', val: 'C' },
+        { t: 'Cuadrado 5 m × 5 m', val: 'D' }
+      ], correct: 'D'
+    },
+    { q: 'Si necesitas exactamente 20 m², ¿cuál opción cubre exactamente 20 m²?',
+      opts: [
+        { t:'Cuadrado 4.5 × 4.5', val:'A' },
+        { t:'Rectángulo 4 × 5', val:'B' },
+        { t:'Triángulo base 10, altura 3', val:'C' },
+        { t:'Cuadrado 2 × 2', val:'D' }
+      ], correct: 'B'
+    },
+    { q: '¿Cuál de estas tiene mayor perímetro?',
+      opts: [
+        { t:'Rectángulo 6×4', val:'A' },
+        { t:'Cuadrado lado 4', val:'B' },
+        { t:'Triángulo equilátero lado 7', val:'C' },
+        { t:'Rectángulo 8×3', val:'D' }
+      ], correct: 'D'
+    }
+  ];
+
+  const QB = [
+    { q: 'Necesitas una figura con todos lados iguales para un diseño simétrico. ¿Cuál eliges?',
+      opts: [
+        { t:'Rectángulo 6×4', val:'A' },
+        { t:'Cuadrado 5×5', val:'B' },
+        { t:'Trapecio isósceles', val:'C' },
+        { t:'Triángulo escaleno', val:'D' }
+      ], correct: 'B'
+    },
+    { q: 'Para construir una ventana con ángulos rectos, ¿qué familia es la más adecuada?',
+      opts: [
+        { t:'Triángulos', val:'A' },
+        { t:'Cuadriláteros (rectángulos/cuadrados)', val:'B' },
+        { t:'Pentágonos', val:'C' },
+        { t:'Círculo', val:'D' }
+      ], correct: 'B'
+    },
+    { q: 'Quieres una figura que permita formar mosaicos sin huecos (ajuste perfecto). ¿Cuál es la mejor?',
+      opts: [
+        { t:'Círculos', val:'A' },
+        { t:'Pentágonos regulares', val:'B' },
+        { t:'Hexágonos regulares', val:'C' },
+        { t:'Triángulos equiláteros', val:'D' }
+      ], correct: 'C'
+    }
+  ];
+
+  const QC = [
+    { q: '¿Cuál de estas es una figura regular?',
+      opts: [
+        { t:'Pentágono con lados iguales', val:'A', svg:'pentagono' },
+        { t:'Pentágono con lados desiguales', val:'B', svg:'pentagonoIrregular' },
+        { t:'Trapecio', val:'C', svg:'trapecio' },
+        { t:'Rombo con ángulos desiguales', val:'D', svg:'rombo' }
+      ], correct: 'A'
+    },
+    { q: '¿Cuál figura es irregular?',
+      opts: [
+        { t:'Cuadrado', val:'A', svg:'cuadrado' },
+        { t:'Hexágono regular', val:'B', svg:'hexagono' },
+        { t:'Pentágono con lados distintos', val:'C', svg:'pentagonoIrregular' },
+        { t:'Triángulo equilátero', val:'D', svg:'trianguloEquilatero' }
+      ], correct: 'C'
+    },
+    { q: '¿Qué característica indica que un polígono es regular?',
+      opts: [
+        { t:'Todos los lados y ángulos iguales', val:'A' },
+        { t:'Al menos un par de lados iguales', val:'B' },
+        { t:'Ángulos rectos', val:'C' },
+        { t:'Tiene más de 4 lados', val:'D' }
+      ], correct: 'A'
+    }
+  ];
+
+  // ----------------- Render Sección -----------------
+  function renderM3Section(sec){
+    const content = document.getElementById('m3_content');
+    const fbBox = document.getElementById('m3_fb');
+    fbBox.innerHTML = '';
+
+    let pool = sec==='A'?QA:sec==='B'?QB:QC;
+
+    content.innerHTML = `
+      <div style="text-align:center;font-weight:800;margin-bottom:10px">Sección ${sec} — Responde las preguntas</div>
+      <div id="m3q_area" style="display:flex;flex-direction:column;gap:10px;align-items:center"></div>
+      <div style="text-align:center;margin-top:12px">
+        <button id="m3_submit_sec" class="btn">Enviar respuestas sección ${sec}</button>
+        <button id="m3_back_to_m3" class="btn secondary">Volver a Secciones</button>
+      </div>
+    `;
+
+    const qarea = document.getElementById('m3q_area');
+
+    pool.forEach((qq, idx) => {
+      const card = document.createElement('div'); 
+      card.className='card'; 
+      card.style.width='680px';
+
+      let optsHtml = '';
+      qq.opts.forEach(o => {
+        if(sec==='C' && (idx===0 || idx===1) && o.svg && typeof svgShape==='function'){
+          optsHtml += `
+            <div style="margin:6px;display:flex;flex-direction:column;align-items:center">
+              <label style="display:flex;flex-direction:column;align-items:center">
+                <input type="radio" name="q_${sec}_${idx}" value="${o.val}" style="margin-bottom:4px"/>
+                <div style="width:60px;height:60px;display:flex;justify-content:center;align-items:center">
+                  ${svgShape(o.svg,'steelblue',50)}
+                </div>
+                <div style="font-size:0.75rem;text-align:center">${o.t}</div>
+              </label>
+            </div>
+          `;
+        } else {
+          optsHtml += `
+            <div style="margin-top:6px">
+              <label>
+                <input type="radio" name="q_${sec}_${idx}" value="${o.val}"/>
+                &nbsp; ${o.t}
+              </label>
+            </div>
+          `;
+        }
+      });
+
+      card.innerHTML = `
+        <div style="text-align:left">
+          <div style="font-weight:900">${idx+1}. ${qq.q}</div>
+          <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:12px">
+            ${optsHtml}
+          </div>
+        </div>
+      `;
+      qarea.appendChild(card);
+    });
+
+    document.getElementById('m3_submit_sec').addEventListener('click', () => {
+      let correct = 0;
+      pool.forEach((qq,i)=>{
+        const sel = document.querySelector(`input[name="q_${sec}_${i}"]:checked`);
+        if(sel && sel.value===qq.correct) correct++;
+      });
+      const total = pool.length;
+      if(correct === total){
+        fbBox.innerHTML = `<div class="success-msg">🎉 ¡Perfecto! ${correct}/${total} respuestas correctas.</div>`;
+        if(typeof confetti==='function') confetti(18);
+        setTimeout(()=>{
+          if(sec==='A') renderM3Section('B');
+          else if(sec==='B') renderM3Section('C');
+          else if(sec==='C' && typeof renderLevel3Test==='function') renderLevel3Test();
+        }, 500);
+      } else {
+        fbBox.innerHTML = `<div class="error-msg">Acertaste ${correct}/${total}. Revisa y vuelve a intentar.</div>`;
+      }
+    });
+
+    document.getElementById('m3_back_to_m3').addEventListener('click', renderLevel3Mission3);
+  }
+
+  // Lanzamos la primera sección al iniciar
+  renderM3Section('A');
+}
+/* ------------------ Test final — Nivel 3 (preguntas mixtas, múltiple opción) ------------------ */
+function renderLevel3Test(){
+  const root = getRoot();
+  root.innerHTML = `
+    <h2>🧪 Test — Nivel 3</h2>
+    <div class="desc-box">Responde las 8 preguntas. Necesitas mínimo 6 correctas para aprobar.</div>
+    <div id="l3_test_area" style="margin-top:12px"></div>
+    <div style="text-align:center;margin-top:12px">
+      <button id="l3_test_submit" class="btn">Enviar Test</button>
+      <button id="l3_test_back" class="btn secondary">Volver al Nivel 3</button>
+    </div>
+    <div class="feedback-box" id="l3_test_fb"></div>
+  `;
+
+  const Q = [
+    { q:'¿Cuál de las siguientes figuras tiene el área mayor?', opts:[{t:'Cuadrado 4×4',v:'A'},{t:'Rectángulo 3×6',v:'B'},{t:'Triángulo base 6×altura 4',v:'C'},{t:'Cuadrado 5×5',v:'D'}], correct:'D' },
+    { q:'Selecciona la figura regular:', opts:[{t:'Pentágono con lados iguales',v:'A'},{t:'Pentágono con lados distintos',v:'B'},{t:'Trapecio',v:'C'},{t:'Rombo',v:'D'}], correct:'A' },
+    { q:'¿Cuál tiene perímetro más grande?', opts:[{t:'Rect. 6×4',v:'A'},{t:'Cuadrado lado 5',v:'B'},{t:'Tri. equilátero lado 6',v:'C'},{t:'Rect. 8×3',v:'D'}], correct:'D' },
+    { q:'¿Qué triángulo tiene dos lados iguales?', opts:[{t:'Equilátero',v:'A'},{t:'Isósceles',v:'B'},{t:'Escaleno',v:'C'},{t:'Rectángulo',v:'D'}], correct:'B' },
+    { q:'Figura más adecuada para cubrir un piso sin huecos', opts:[{t:'Círculos',v:'A'},{t:'Hexágonos regulares',v:'B'},{t:'Pentágonos regulares',v:'C'},{t:'Trapecios',v:'D'}], correct:'B' },
+    { q:'¿Cuál es polígono irregular?', opts:[{t:'Hexágono con lados iguales',v:'A'},{t:'Pentágono con lados distintos',v:'B'},{t:'Cuadrado',v:'C'},{t:'Triángulo equilátero',v:'D'}], correct:'B' },
+    { q:'Si buscas todos ángulos rectos, eliges:', opts:[{t:'Rombo',v:'A'},{t:'Rectángulo',v:'B'},{t:'Trapecio',v:'C'},{t:'Triángulo escaleno',v:'D'}], correct:'B' },
+    { q:'¿Cuál de estas cubriría exactamente 20 m²?', opts:[{t:'Cuadrado 4×5',v:'A'},{t:'Rectángulo 4×5',v:'B'},{t:'Triángulo base 10 altura 4',v:'C'},{t:'Cuadrado 5×5',v:'D'}], correct:'B' }
+  ];
+
+  const area = document.getElementById('l3_test_area');
+  Q.forEach((qq, idx)=>{
+    const card = document.createElement('div'); card.className='card'; card.style.width='720px';
+    const optsHtml = qq.opts.map(o => `<div style="margin-top:6px"><label><input type="radio" name="l3q_${idx}" value="${o.v}"> &nbsp; ${o.t}</label></div>`).join('');
+    card.innerHTML = `<div style="text-align:left"><div style="font-weight:900">${idx+1}. ${qq.q}</div><div style="margin-top:8px">${optsHtml}</div></div>`;
+    area.appendChild(card);
+  });
+
+  document.getElementById('l3_test_submit').addEventListener('click', ()=>{
+    let score = 0;
+    Q.forEach((qq, i)=>{
+      const sel = document.querySelector(`input[name="l3q_${i}"]:checked`);
+      if(sel && sel.value === qq.correct) score++;
+    });
+    const fb = document.getElementById('l3_test_fb');
+    if(score >= 6){
+      fb.innerHTML = `<div class="success-msg">🎉 ¡Aprobado! Puntaje: ${score}/${Q.length}</div>`;
+      confetti(30);
+    } else {
+      fb.innerHTML = `<div class="error-msg">No alcanzaste el mínimo (6). Puntaje: ${score}/${Q.length}</div>`;
+    }
+  });
+
+  document.getElementById('l3_test_back').addEventListener('click', renderLevel3);
+}
+
+/* =================== FIN NIVEL 3 =================== */
+ /* ------------------ START ------------------ */
+window.addEventListener('load', ()=>{ renderMission1(); });
+</script>
+</body>
+</html>
